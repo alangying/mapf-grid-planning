@@ -1,0 +1,101 @@
+# 多智能体栅格路径规划
+
+比较独立 A\*、优先级规划和冲突搜索（CBS）在智能体数量增加时的成功率、总代价和规划时间。
+
+> **当前状态：开发中。** 仓库骨架已建立，算法和实验尚未完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
+
+## 问题定义
+
+- **输入：** 四连通栅格地图，以及 k 个智能体的起点和终点。
+- **输出：** 每个智能体的逐时刻路径，或“无解”“超时”。
+- **约束：** 不能同时占用同一格，不能对向交换位置，到达终点后停在终点。
+
+研究假设、变量和成功判据见[开题表](docs/proposal.md)。
+
+## 方法
+
+| 方法 | 思路 |
+|---|---|
+| 独立 A\* | 每个智能体单独规划，不考虑他人，作为基线 |
+| 优先级规划 | 按顺序用时空 A\* 规划，避开已规划的路径 |
+| CBS | 上层处理冲突，下层用时空 A\* 重新规划，得到总代价最优解 |
+
+## 环境要求
+
+Python 3.11 或 3.12，只用 CPU。
+
+## 安装
+
+Windows PowerShell：
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install -e ".[dev]"
+```
+
+macOS 或 Linux：
+
+```shell
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip install -e ".[dev]"
+```
+
+`requirements.txt` 是验证过的依赖版本快照，`pyproject.toml` 声明直接依赖。
+
+## 数据
+
+地图和起终点由脚本按固定种子生成，不需要下载，见[数据说明](data/README.md)。
+
+## 运行
+
+演示、实验和绘图命令在 [Issue 5](https://github.com/alangying/mapf-grid-planning/issues/5) 完成后补充。
+
+## 测试与代码检查
+
+```shell
+ruff format --check .
+ruff check .
+pytest -q
+```
+
+## 主要结果
+
+正式实验尚未运行，完成后在这里给出主表和图。
+
+## 目录结构
+
+```text
+├── .github/          CI 和 PR 模板
+├── data/             数据说明
+├── docs/             开题表、任务说明
+├── src/mapf_grid/    核心代码
+└── tests/            测试
+```
+
+`configs/`、`results/` 等目录随对应任务加入，完整规划见[任务说明](docs/task_assignment.md#3-仓库结构)。
+
+## 团队分工
+
+| 成员 | 负责内容 |
+|---|---|
+| alangying | 仓库、地图与实例、冲突检测、指标、命令行、障碍密度实验 |
+| AftKeria | 独立 A\*、时空 A\*、优先级规划、顺序消融实验 |
+| Mo1d66 | CBS、批量运行、绘图、主实验 |
+
+## 已知限制
+
+- 算法尚未实现，目前只能安装和运行基础测试。
+- 不使用外部服务和密钥，因此没有 `.env.example`。
+
+## 来源与 AI 使用
+
+- 目前没有使用第三方代码或数据。
+- 仓库骨架、开题表和任务说明的初稿由 Claude Code 起草。之后的 AI 使用情况记录在每个 PR 中。
+
+## 许可证
+
+[MIT](LICENSE)
