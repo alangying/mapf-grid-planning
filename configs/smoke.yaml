@@ -1,0 +1,13 @@
+# 冒烟测试：用开发种子快速检查整个流程，结果不用于报告。
+experiment: smoke
+time_limit_s: 2
+seeds: {first: 0, last: 1}
+num_agents: [2, 4]
+maps:
+  - {name: random, density: 0.2}
+  - {name: warehouse}
+  - {name: room}
+methods:
+  - {name: independent}
+  - {name: prioritized, order: longest_first}
+  - {name: cbs}
