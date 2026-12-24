@@ -64,6 +64,8 @@ class PlanResult:
     high_level_nodes: int = 0  # 只有 CBS 使用
 ```
 
+`Cell`、`Path`、`Grid` 和 `bfs_distances` 在 `grid.py`，其余类型和 `PlanningTimeout` 在 `models.py`。`Constraints` 的三个字段默认都为空。
+
 | 函数 | 负责人 | 使用者 |
 |---|---|---|
 | `bfs_distances(grid, goal) -> dict[Cell, int]` | alangying | AftKeria、Mo1d66 |
@@ -98,7 +100,7 @@ class PlanResult:
 ├── results/raw/        逐次运行结果，不手工修改
 ├── results/summary/    脚本生成的表和图
 ├── src/mapf_grid/
-│   ├── grid.py  instances.py  conflicts.py  metrics.py  config.py  cli.py
+│   ├── grid.py  models.py  instances.py  conflicts.py  metrics.py  config.py  cli.py
 │   ├── planners/       independent.py  space_time_astar.py  prioritized.py  cbs.py
 │   └── runner.py  plotting.py
 ├── tests/unit/  tests/integration/
