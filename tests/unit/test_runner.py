@@ -4,62 +4,66 @@ import csv
 import os
 import subprocess
 import time
-from pathlib import Path as FilePath
+from pathlib import Path
 
 import pytest
 
-from mapf_grid.grid import Grid, Path
+from mapf_grid import runner
+from mapf_grid.config import RunSpec
+from mapf_grid.grid import Grid
+from mapf_grid.metrics import evaluate
 from mapf_grid.models import Instance, PlanResult
-from mapf_grid.runner import (
-    COLUMNS,
-    PathMetrics,
-    RunSpec,
-    read_git_commit,
-    run_batch,
+from mapf_grid.runner import COLUMNS, read_git_commit, run_batch
+
+# 1x2 的地图，唯一的智能体从左走到右。
+TINY = Instance(
+    Grid(1, 2, frozenset()), ((0, 0),), ((0, 1),), map_name="tiny", seed=0
 )
-
-PATHS: list[Path] = [[(0, 0), (0, 1)]]
-
-
-def make_specs(count: int = 4, method: str = "fake") -> list[RunSpec]:
-    return [
-        RunSpec("demo", "random", 0.2, 1, seed, method)
-        for seed in range(count)
-    ]
+OK = PlanResult("ok", [[(0, 0), (0, 1)]], expanded=2, high_level_nodes=1)
 
 
-def make_instance(spec: RunSpec) -> Instance:
-    grid = Grid(1, 2, frozenset())
-    return Instance(grid, ((0, 0),), ((0, 1),), spec.map_name, spec.seed)
+@pytest.fixture(autouse=True)
+def tiny_instance(monkeypatch: pytest.MonkeyPatch) -> None:
+    """默认用手写实例代替随机生成的实例，方便手算结果。"""
+    monkeypatch.setattr(runner, "make_instance", lambda *args: TINY)
+
+
+def make_spec(seed: int = 0, method: str = "fake", **changes) -> RunSpec:
+    values = {
+        "experiment": "demo",
+        "map_name": "random",
+        "density": 0.2,
+        "num_agents": 1,
+        "seed": seed,
+        "method": method,
+        "order": None,
+    }
+    return RunSpec(**(values | changes))
+
+
+def make_specs(count: int = 4) -> list[RunSpec]:
+    return [make_spec(seed) for seed in range(count)]
 
 
 def plan_ok(instance: Instance, time_limit_s: float) -> PlanResult:
-    return PlanResult("ok", PATHS, expanded=2, high_level_nodes=1)
+    return OK
 
 
-def no_conflicts(instance: Instance, paths: list[Path]) -> PathMetrics:
-    return PathMetrics(sum_of_costs=1, wait_steps=0, conflicts=0)
+def run(output_path: Path, specs: list[RunSpec], plan=plan_ok, **changes):
+    """用假的规划方法运行，changes 替换其中的参数。"""
+    arguments = {"time_limit_s": 10, "git_commit": "abc123"} | changes
+    return run_batch(
+        specs, planners={"fake": plan}, output_path=output_path, **arguments
+    )
 
 
-def run(output_path: FilePath, specs: list[RunSpec], **changes) -> int:
-    """用默认的假实现运行，changes 替换其中的参数。"""
-    arguments = {
-        "make_instance": make_instance,
-        "planners": {"fake": plan_ok},
-        "evaluate": no_conflicts,
-        "time_limit_s": 10,
-        "git_commit": "abc123",
-    }
-    return run_batch(specs, output_path=output_path, **(arguments | changes))
-
-
-def read_rows(path: FilePath) -> list[dict[str, str]]:
+def read_rows(path: Path) -> list[dict[str, str]]:
     with path.open(encoding="utf-8", newline="") as file:
         return list(csv.DictReader(file))
 
 
 @pytest.fixture
-def output(tmp_path: FilePath) -> FilePath:
+def output(tmp_path: Path) -> Path:
     return tmp_path / "raw" / "demo.csv"
 
 
@@ -81,13 +85,13 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
 
 
 def test_run_batch_writes_all_columns_for_successful_run(
-    output: FilePath, clock: FakeClock
+    output: Path, clock: FakeClock
 ) -> None:
     def plan(instance: Instance, time_limit_s: float) -> PlanResult:
         clock.now += 1.5
-        return plan_ok(instance, time_limit_s)
+        return OK
 
-    assert run(output, make_specs(1), planners={"fake": plan}) == 1
+    assert run(output, make_specs(1), plan) == 1
 
     assert output.read_text(encoding="utf-8").splitlines() == [
         ",".join(COLUMNS),
@@ -95,74 +99,86 @@ def test_run_batch_writes_all_columns_for_successful_run(
     ]
 
 
-def test_planning_time_excludes_instance_and_metrics(
-    output: FilePath, clock: FakeClock
+def test_run_batch_generates_instance_from_spec(
+    output: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def slow_instance(spec: RunSpec) -> Instance:
-        clock.now += 100
-        return make_instance(spec)
+    received = []
 
-    def slow_metrics(instance: Instance, paths: list[Path]) -> PathMetrics:
+    def record(*args: object) -> Instance:
+        received.append(args)
+        return TINY
+
+    monkeypatch.setattr(runner, "make_instance", record)
+    specs = [
+        make_spec(seed=3, num_agents=5),
+        make_spec(seed=4, map_name="room", density=None),
+    ]
+    run(output, specs)
+
+    assert received == [("random", 5, 3, 0.2), ("room", 1, 4, None)]
+    assert [row["density"] for row in read_rows(output)] == ["0.2", ""]
+
+
+def test_planning_time_excludes_instance_and_metrics(
+    output: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def slow_instance(*args: object) -> Instance:
         clock.now += 100
-        return no_conflicts(instance, paths)
+        return TINY
+
+    def slow_metrics(*args: object) -> object:
+        clock.now += 100
+        return evaluate(*args)
 
     def plan(instance: Instance, time_limit_s: float) -> PlanResult:
         clock.now += 2
-        return plan_ok(instance, time_limit_s)
+        return OK
 
-    run(
-        output,
-        make_specs(1),
-        make_instance=slow_instance,
-        evaluate=slow_metrics,
-        planners={"fake": plan},
-    )
+    monkeypatch.setattr(runner, "make_instance", slow_instance)
+    monkeypatch.setattr(runner, "evaluate", slow_metrics)
+    run(output, make_specs(1), plan)
 
     row = read_rows(output)[0]
     assert row["status"] == "ok"
     assert float(row["planning_time_s"]) == 2
 
 
-def test_run_batch_passes_order_only_when_given(output: FilePath) -> None:
+def test_run_batch_passes_order_only_when_given(output: Path) -> None:
     received = []
 
     def plan(instance: Instance, limit: float, **params) -> PlanResult:
         received.append((limit, params))
-        return plan_ok(instance, limit)
+        return OK
 
-    specs = [
-        RunSpec("demo", "rooms", None, 1, 0, "fake"),
-        RunSpec("demo", "rooms", None, 1, 0, "fake", order="random"),
-    ]
-    run(output, specs, planners={"fake": plan})
+    run(output, [make_spec(), make_spec(order="random")], plan)
 
     assert received == [(10, {}), (10, {"order": "random"})]
-    rows = read_rows(output)
-    assert [row["order"] for row in rows] == ["", "random"]
-    assert [row["density"] for row in rows] == ["", ""]
+    assert [row["order"] for row in read_rows(output)] == ["", "random"]
 
 
 def test_run_batch_keeps_metrics_but_not_success_when_conflicts(
-    output: FilePath,
+    output: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    run(
-        output,
-        make_specs(1),
-        evaluate=lambda instance, paths: PathMetrics(8, 0, 1),
-    )
+    # 两个智能体对向交换位置，各走 1 步，有 1 次边冲突。
+    cells = ((0, 0), (0, 1))
+    swap = Instance(TINY.grid, cells, cells[::-1], map_name="tiny", seed=0)
+    paths = [list(cells), list(cells[::-1])]
+    monkeypatch.setattr(runner, "make_instance", lambda *args: swap)
+
+    run(output, make_specs(1), lambda *args: PlanResult("ok", paths, 2))
 
     row = read_rows(output)[0]
     assert (row["status"], row["success"]) == ("ok", "False")
-    assert (row["sum_of_costs"], row["conflicts"]) == ("8", "1")
+    assert (row["sum_of_costs"], row["conflicts"]) == ("2", "1")
 
 
 def test_run_batch_leaves_metrics_blank_when_no_solution(
-    output: FilePath,
+    output: Path,
 ) -> None:
     def plan(instance: Instance, time_limit_s: float) -> PlanResult:
         return PlanResult("no_solution", None, expanded=7)
 
-    run(output, make_specs(1), planners={"fake": plan})
+    run(output, make_specs(1), plan)
 
     row = read_rows(output)[0]
     assert (row["status"], row["success"]) == ("no_solution", "False")
@@ -175,18 +191,18 @@ def test_run_batch_leaves_metrics_blank_when_no_solution(
     [
         (PlanResult("timeout", None, expanded=5), 9.9),
         (PlanResult("timeout", None, expanded=5), 10.3),
-        (PlanResult("ok", PATHS, expanded=5), 10.3),
+        (PlanResult("ok", [[(0, 0), (0, 1)]], expanded=5), 10.3),
         (PlanResult("no_solution", None, expanded=5), 10.3),
     ],
 )
 def test_run_batch_records_limit_as_time_when_timed_out(
-    output: FilePath, clock: FakeClock, result: PlanResult, elapsed: float
+    output: Path, clock: FakeClock, result: PlanResult, elapsed: float
 ) -> None:
     def plan(instance: Instance, time_limit_s: float) -> PlanResult:
         clock.now += elapsed
         return result
 
-    run(output, make_specs(1), planners={"fake": plan})
+    run(output, make_specs(1), plan)
 
     row = read_rows(output)[0]
     assert (row["status"], row["success"]) == ("timeout", "False")
@@ -199,18 +215,8 @@ def fail(*args: object) -> None:
     raise RuntimeError('bad "input",\nsecond line')
 
 
-@pytest.mark.parametrize(
-    "changes",
-    [
-        {"make_instance": fail},
-        {"planners": {"fake": fail}},
-        {"evaluate": fail},
-    ],
-)
-def test_run_batch_records_exception_and_continues(
-    output: FilePath, changes: dict
-) -> None:
-    assert run(output, make_specs(2), **changes) == 2
+def test_run_batch_records_exception_and_continues(output: Path) -> None:
+    assert run(output, make_specs(2), fail) == 2
 
     rows = read_rows(output)
     assert [row["seed"] for row in rows] == ["0", "1"]
@@ -222,31 +228,50 @@ def test_run_batch_records_exception_and_continues(
     assert len(output.read_bytes().splitlines()) == 3
 
 
-def test_run_batch_resumes_without_gaps_or_repeats_after_interrupt(
-    output: FilePath,
+def test_run_batch_records_instance_failure(
+    output: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    planned = []
+    monkeypatch.setattr(runner, "make_instance", fail)
+    run(output, make_specs(1))
+    row = read_rows(output)[0]
+    assert row["status"] == "error"
+    assert "RuntimeError" in row["error"]
+
+
+def test_run_batch_records_illegal_path_as_error(output: Path) -> None:
+    # 路径没有走到终点，说明规划方法有错误，不能当作普通失败。
+    illegal = PlanResult("ok", [[(0, 0)]], expanded=1)
+    run(output, make_specs(1), lambda *args: illegal)
+    row = read_rows(output)[0]
+    assert row["status"] == "error"
+    assert "must go from" in row["error"]
+
+
+def test_run_batch_resumes_without_gaps_or_repeats_after_interrupt(
+    output: Path,
+) -> None:
+    calls = []
 
     def interrupted(instance: Instance, time_limit_s: float) -> PlanResult:
-        if len(planned) == 2:
+        if len(calls) == 2:
             raise KeyboardInterrupt
-        planned.append(instance.seed)
-        return plan_ok(instance, time_limit_s)
+        calls.append("first")
+        return OK
 
-    def recording(instance: Instance, time_limit_s: float) -> PlanResult:
-        planned.append(instance.seed)
-        return plan_ok(instance, time_limit_s)
+    def resumed(instance: Instance, time_limit_s: float) -> PlanResult:
+        calls.append("second")
+        return OK
 
     with pytest.raises(KeyboardInterrupt):
-        run(output, make_specs(), planners={"fake": interrupted})
-    assert run(output, make_specs(), planners={"fake": recording}) == 2
+        run(output, make_specs(), interrupted)
+    assert run(output, make_specs(), resumed) == 2
 
-    assert planned == [0, 1, 2, 3]
+    assert calls == ["first", "first", "second", "second"]
     assert [row["seed"] for row in read_rows(output)] == ["0", "1", "2", "3"]
 
 
-def test_run_batch_does_not_repeat_recorded_errors(output: FilePath) -> None:
-    run(output, make_specs(), planners={"fake": fail})
+def test_run_batch_does_not_repeat_recorded_errors(output: Path) -> None:
+    run(output, make_specs(), fail)
     before = output.read_bytes()
 
     assert run(output, make_specs()) == 0
@@ -254,7 +279,7 @@ def test_run_batch_does_not_repeat_recorded_errors(output: FilePath) -> None:
 
 
 def test_run_batch_recovers_from_file_cut_at_any_byte(
-    output: FilePath, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+    output: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # 要重跑几百次，跳过较慢的强制存盘，它不影响文件内容。
     monkeypatch.setattr(os, "fsync", lambda descriptor: None)
@@ -277,7 +302,7 @@ def test_run_batch_recovers_from_file_cut_at_any_byte(
     ],
 )
 def test_run_batch_rejects_damaged_file_without_changing_it(
-    output: FilePath, old: bytes, new: bytes, message: str
+    output: Path, old: bytes, new: bytes, message: str
 ) -> None:
     run(output, make_specs(2))
     # 末尾加半行，确认报错时连半行也不会删。
@@ -289,7 +314,7 @@ def test_run_batch_rejects_damaged_file_without_changing_it(
     assert output.read_bytes() == damaged
 
 
-def test_run_batch_rejects_unrelated_file(output: FilePath) -> None:
+def test_run_batch_rejects_unrelated_file(output: Path) -> None:
     output.parent.mkdir()
     output.write_bytes(b"some notes")
     with pytest.raises(ValueError, match="not a result file"):
@@ -301,7 +326,7 @@ def test_run_batch_rejects_unrelated_file(output: FilePath) -> None:
     "changes", [{"git_commit": "def456"}, {"time_limit_s": 5}]
 )
 def test_run_batch_refuses_to_mix_commits_or_limits(
-    output: FilePath, changes: dict
+    output: Path, changes: dict
 ) -> None:
     run(output, make_specs(1))
     with pytest.raises(ValueError, match="write to a new file"):
@@ -313,12 +338,12 @@ def test_run_batch_refuses_to_mix_commits_or_limits(
     ("specs", "changes", "message"),
     [
         (make_specs(1) * 2, {}, "Duplicate run"),
-        (make_specs(1, method="typo"), {}, "Unknown methods"),
+        ([make_spec(method="typo")], {}, "Unknown methods"),
         (make_specs(1), {"time_limit_s": 0}, "must be positive"),
     ],
 )
 def test_run_batch_rejects_bad_arguments_before_writing(
-    output: FilePath, specs: list[RunSpec], changes: dict, message: str
+    output: Path, specs: list[RunSpec], changes: dict, message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
         run(output, specs, **changes)
@@ -326,7 +351,7 @@ def test_run_batch_rejects_bad_arguments_before_writing(
 
 
 def test_read_git_commit_marks_changes_outside_results(
-    tmp_path: FilePath,
+    tmp_path: Path,
 ) -> None:
     def git(*args: str) -> str:
         identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]

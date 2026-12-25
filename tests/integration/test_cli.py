@@ -1,5 +1,6 @@
 """检查命令行入口和各个子命令。"""
 
+import csv
 import os
 import subprocess
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from mapf_grid import cli
 from mapf_grid.cli import main
 
 SMOKE_CONFIG = Path(__file__).parents[2] / "configs" / "smoke.yaml"
@@ -76,11 +78,76 @@ def test_run_reports_missing_config(
     assert "none.yaml" in caplog.text
 
 
-@pytest.mark.parametrize(
-    "argv", [["run", "--config", str(SMOKE_CONFIG)], ["plot"]]
-)
-def test_unfinished_commands_fail_clearly(
-    argv: list[str], caplog: pytest.LogCaptureFixture
+RUN_CONFIG = """
+experiment: cli
+time_limit_s: 10
+seeds: {first: 0, last: 1}
+num_agents: [4]
+maps:
+  - {name: random, density: 0.2}
+  - {name: warehouse}
+  - {name: room}
+methods:
+  - {name: independent}
+  - {name: cbs}
+"""
+
+
+@pytest.fixture
+def run_argv(tmp_path: Path) -> list[str]:
+    """用真实的实例、规划方法和指标运行，结果写到临时目录。"""
+    config = tmp_path / "cli.yaml"
+    config.write_text(RUN_CONFIG, encoding="utf-8")
+    return ["run", "--config", str(config), "--output-dir", str(tmp_path)]
+
+
+def test_run_writes_one_row_per_run_and_skips_them_next_time(
+    run_argv: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(argv) == 1
+    assert main(run_argv) == 0
+    output = tmp_path / "cli.csv"
+    content = output.read_bytes()
+    with output.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert len(rows) == 12
+    assert {row["status"] for row in rows} == {"ok"}
+    # 同一实例的两种方法排在一起，独立 A* 的总代价是下界。
+    for independent, cbs in zip(rows[::2], rows[1::2], strict=True):
+        assert (independent["method"], cbs["method"]) == ("independent", "cbs")
+        assert int(independent["sum_of_costs"]) <= int(cbs["sum_of_costs"])
+        assert cbs["success"] == "True"
+    assert "新完成: 12 次" in capsys.readouterr().out
+
+    assert main(run_argv) == 0
+    assert "新完成: 0 次" in capsys.readouterr().out
+    assert output.read_bytes() == content
+
+
+def test_run_refuses_method_without_planner(
+    run_argv: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.delitem(cli._PLANNERS, "cbs")
+    assert main(run_argv) == 1
+    assert "Unknown methods: ['cbs']" in caplog.text
+    assert not (tmp_path / "cli.csv").exists()
+
+
+def test_run_explains_how_to_continue_after_interrupt(
+    run_argv: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def interrupt(*args: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setitem(cli._PLANNERS, "independent", interrupt)
+    assert main(run_argv) == 1
+    assert "已中断" in caplog.text
+
+
+def test_plot_is_not_available_yet(caplog: pytest.LogCaptureFixture) -> None:
+    assert main(["plot"]) == 1
     assert "尚未接入" in caplog.text

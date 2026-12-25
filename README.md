@@ -2,7 +2,7 @@
 
 比较独立 A\*、优先级规划和冲突搜索（CBS）在智能体数量增加时的成功率、总代价和规划时间。
 
-> **当前状态：开发中。** 部分算法已实现，批量运行、绘图和实验尚未完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
+> **当前状态：开发中。** 独立 A\*、CBS 和批量运行已实现，优先级规划、绘图和实验尚未完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
 
 ## 问题定义
 
@@ -56,10 +56,12 @@ python -m pip install -e ".[dev]"
 python -m mapf_grid.cli --help
 python -m mapf_grid.cli demo
 python -m mapf_grid.cli run --config configs/smoke.yaml --dry-run
+python -m mapf_grid.cli run --config configs/smoke.yaml --output-dir runs
 ```
 
 - `demo` 在窄通道例子上运行独立 A\*，打印路径、冲突和指标。
-- `run` 读取 `configs/` 中的实验配置。目前只能用 `--dry-run` 检查配置并显示运行次数，批量运行尚未接入。
+- `run` 按 `configs/` 中的配置逐次运行，每次写一行到 `<实验名>.csv`，默认放在 `results/raw/`。`--dry-run` 只检查配置并显示运行次数。优先级规划尚未接入，配置里有它时会报错，不会开始运行。
+- 中断后重新执行同一条命令会接着跑。代码的提交号或时限变了就不能续写同一个文件，试跑请用 `--output-dir runs`，该目录不进入仓库。
 - `plot` 尚未接入。
 
 配置缺字段、有多余字段或取值不合法时，命令会指出具体字段并以退出码 2 结束。
@@ -99,7 +101,7 @@ pytest -q
 
 ## 已知限制
 
-- 优先级规划、CBS、批量运行和绘图尚未完成。
+- 优先级规划和绘图尚未完成。
 - 不使用外部服务和密钥，因此没有 `.env.example`。
 
 ## 来源与 AI 使用
