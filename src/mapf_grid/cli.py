@@ -2,16 +2,19 @@
 
 import argparse
 import logging
+import subprocess
 import sys
 import time
 from collections.abc import Sequence
+from pathlib import Path
 
 from mapf_grid.config import ConfigError, load_config
 from mapf_grid.conflicts import find_conflicts
 from mapf_grid.grid import Grid
 from mapf_grid.metrics import evaluate
 from mapf_grid.models import Instance
-from mapf_grid.planners import independent
+from mapf_grid.planners import cbs, independent
+from mapf_grid.runner import read_git_commit, run_batch
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +22,9 @@ EXIT_OK = 0
 EXIT_FAILURE = 1
 # 与 argparse 处理参数错误时的退出码一致。
 EXIT_USAGE = 2
+
+# 配置中的方法名称对应的规划函数，优先级规划合并后在这里登记。
+_PLANNERS = {"independent": independent.plan, "cbs": cbs.plan}
 
 _DEMO_TIME_LIMIT_S = 10.0
 # 任务说明第 5 节的窄通道，两个智能体要交换两端的位置。
@@ -74,6 +80,13 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="只检查配置并显示运行次数，不实际运行",
     )
+    run.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("results/raw"),
+        metavar="DIR",
+        help="结果目录，默认 results/raw，文件名为 <实验名>.csv",
+    )
     run.set_defaults(handler=_run)
 
     plot = commands.add_parser("plot", help="从原始结果生成表和图")
@@ -111,7 +124,7 @@ def _demo(args: argparse.Namespace) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
-    """读取配置并批量运行，目前只支持 --dry-run。"""
+    """读取配置并批量运行，已有的结果会跳过。"""
     try:
         config = load_config(args.config)
     except (ConfigError, OSError) as error:
@@ -123,8 +136,29 @@ def _run(args: argparse.Namespace) -> int:
     print(f"单次时限: {config.time_limit_s:g} 秒")
     if args.dry_run:
         return EXIT_OK
-    logger.error("批量运行尚未接入，目前只能使用 --dry-run")
-    return EXIT_FAILURE
+
+    output_path = args.output_dir / f"{config.experiment}.csv"
+    try:
+        # 按代码所在的仓库取提交号，与从哪个目录执行命令无关。
+        git_commit = read_git_commit(Path(__file__).parent)
+        if git_commit.endswith("-dirty"):
+            logger.warning("有未提交的改动，这次的结果不能用于正式实验")
+        added = run_batch(
+            config.runs,
+            planners=_PLANNERS,
+            output_path=output_path,
+            time_limit_s=config.time_limit_s,
+            git_commit=git_commit,
+        )
+    # 单次运行的异常已写进 CSV，这里只会是参数、文件或 Git 的问题。
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        logger.error("无法批量运行：%s", error)
+        return EXIT_FAILURE
+    except KeyboardInterrupt:
+        logger.warning("已中断，重新执行同一条命令可以继续")
+        return EXIT_FAILURE
+    print(f"新完成: {added} 次，结果在 {output_path}")
+    return EXIT_OK
 
 
 def _plot(args: argparse.Namespace) -> int:
