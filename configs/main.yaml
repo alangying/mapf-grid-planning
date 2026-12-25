@@ -1,0 +1,15 @@
+# 主实验：3 种地图 x 6 种数量 x 20 个种子 x 3 种方法 = 1080 次。
+# 使用测试种子，只在代码和参数冻结后运行。
+experiment: main
+time_limit_s: 10
+seeds: {first: 100, last: 119}
+num_agents: [4, 8, 12, 16, 20, 30]
+maps:
+  - {name: random, density: 0.2}
+  - {name: warehouse}
+  - {name: room}
+methods:
+  - {name: independent}
+  # 顺序暂定，要先在开发种子 0-9 上比较后选定。
+  - {name: prioritized, order: longest_first}
+  - {name: cbs}

@@ -1,0 +1,16 @@
+# 障碍密度实验：4 种密度 x 20 个种子 x 3 种方法 = 240 次。
+# 使用测试种子，只在代码和参数冻结后运行。
+experiment: density
+time_limit_s: 10
+seeds: {first: 100, last: 119}
+num_agents: [12]
+maps:
+  - {name: random, density: 0.0}
+  - {name: random, density: 0.1}
+  - {name: random, density: 0.2}
+  - {name: random, density: 0.3}
+methods:
+  - {name: independent}
+  # 与 main.yaml 使用同一种顺序。
+  - {name: prioritized, order: longest_first}
+  - {name: cbs}

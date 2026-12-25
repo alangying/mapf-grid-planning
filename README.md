@@ -2,7 +2,7 @@
 
 比较独立 A\*、优先级规划和冲突搜索（CBS）在智能体数量增加时的成功率、总代价和规划时间。
 
-> **当前状态：开发中。** 仓库骨架已建立，算法和实验尚未完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
+> **当前状态：开发中。** 部分算法已实现，批量运行、绘图和实验尚未完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
 
 ## 问题定义
 
@@ -52,7 +52,17 @@ python -m pip install -e ".[dev]"
 
 ## 运行
 
-演示、实验和绘图命令在 [Issue 5](https://github.com/alangying/mapf-grid-planning/issues/5) 完成后补充。
+```shell
+python -m mapf_grid.cli --help
+python -m mapf_grid.cli demo
+python -m mapf_grid.cli run --config configs/smoke.yaml --dry-run
+```
+
+- `demo` 在窄通道例子上运行独立 A\*，打印路径、冲突和指标。
+- `run` 读取 `configs/` 中的实验配置。目前只能用 `--dry-run` 检查配置并显示运行次数，批量运行尚未接入。
+- `plot` 尚未接入。
+
+配置缺字段、有多余字段或取值不合法时，命令会指出具体字段并以退出码 2 结束。
 
 ## 测试与代码检查
 
@@ -70,13 +80,14 @@ pytest -q
 
 ```text
 ├── .github/          CI 和 PR 模板
+├── configs/          实验配置
 ├── data/             数据说明
 ├── docs/             开题表、任务说明
 ├── src/mapf_grid/    核心代码
 └── tests/            测试
 ```
 
-`configs/`、`results/` 等目录随对应任务加入，完整规划见[任务说明](docs/task_assignment.md#3-仓库结构)。
+`results/` 等目录随对应任务加入，完整规划见[任务说明](docs/task_assignment.md#3-仓库结构)。
 
 ## 团队分工
 
@@ -88,7 +99,7 @@ pytest -q
 
 ## 已知限制
 
-- 算法尚未实现，目前只能安装和运行基础测试。
+- 优先级规划、CBS、批量运行和绘图尚未完成。
 - 不使用外部服务和密钥，因此没有 `.env.example`。
 
 ## 来源与 AI 使用
