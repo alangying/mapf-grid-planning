@@ -1,0 +1,17 @@
+# 选定主实验的优先级顺序：3 种地图 x 6 种数量 x 10 个种子 x 3 种顺序
+# = 540 次。只用开发种子，结果不能当作正式实验的结论。
+#
+# 选择规则在运行前定好：总成功率最高的入选；相同时，在三种顺序都成功
+# 的实例上比较总代价之和，低的入选。
+experiment: order_dev
+time_limit_s: 10
+seeds: {first: 0, last: 9}
+num_agents: [4, 8, 12, 16, 20, 30]
+maps:
+  - {name: random, density: 0.2}
+  - {name: warehouse}
+  - {name: room}
+methods:
+  - {name: prioritized, order: random}
+  - {name: prioritized, order: longest_first}
+  - {name: prioritized, order: shortest_first}
