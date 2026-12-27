@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from mapf_grid.config import (
+    ORDER_NAMES,
     ConfigError,
     RunSpec,
     load_config,
@@ -153,6 +154,21 @@ def test_formal_configs_match_experiment_plan(
     }
     # 开题表规定正式实验只用测试种子 100-119。
     assert {run.seed for run in config.runs} == set(range(100, 120))
+
+
+def test_order_dev_config_matches_main_except_seeds_and_methods() -> None:
+    config = load_config(CONFIG_DIR / "order_dev.yaml")
+    main = load_config(CONFIG_DIR / "main.yaml")
+    assert config.experiment == "order_dev"
+    assert config.time_limit_s == main.time_limit_s
+    assert Counter((run.method, run.order) for run in config.runs) == {
+        ("prioritized", order): 180 for order in ORDER_NAMES
+    }
+    # 选参数只能用开发种子，不能碰测试种子。
+    assert {run.seed for run in config.runs} == set(range(10))
+    assert {
+        (run.map_name, run.density, run.num_agents) for run in config.runs
+    } == {(run.map_name, run.density, run.num_agents) for run in main.runs}
 
 
 def test_smoke_config_builds_instances_from_development_seeds() -> None:
