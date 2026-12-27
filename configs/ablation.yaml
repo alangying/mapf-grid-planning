@@ -1,0 +1,16 @@
+# 优先级顺序消融：3 种地图 x 6 种数量 x 20 个种子 x 2 种顺序 = 720 次。
+# 使用测试种子，只在代码和参数冻结后运行。
+#
+# 只补跑主实验没有的两种顺序，longest_first 的 360 次取自 main.csv，
+# 所以其他条件必须与 main.yaml 相同，并在同一个提交上运行。
+experiment: ablation
+time_limit_s: 10
+seeds: {first: 100, last: 119}
+num_agents: [4, 8, 12, 16, 20, 30]
+maps:
+  - {name: random, density: 0.2}
+  - {name: warehouse}
+  - {name: room}
+methods:
+  - {name: prioritized, order: random}
+  - {name: prioritized, order: shortest_first}
