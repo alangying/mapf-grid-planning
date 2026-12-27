@@ -10,6 +10,6 @@ maps:
   - {name: room}
 methods:
   - {name: independent}
-  # 顺序暂定，要先在开发种子 0-9 上比较后选定。
+  # 在开发种子 0-9 上比较后选定，见 order_dev.yaml，不再更换。
   - {name: prioritized, order: longest_first}
   - {name: cbs}
