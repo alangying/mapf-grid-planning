@@ -156,6 +156,27 @@ def test_formal_configs_match_experiment_plan(
     assert {run.seed for run in config.runs} == set(range(100, 120))
 
 
+def test_ablation_config_adds_other_orders_on_main_instances() -> None:
+    config = load_config(CONFIG_DIR / "ablation.yaml")
+    main = load_config(CONFIG_DIR / "main.yaml")
+    assert config.experiment == "ablation"
+    assert config.time_limit_s == main.time_limit_s
+    # 主实验已有 longest_first，这里再跑会重复。
+    assert {run.order for run in main.runs} == {None, "longest_first"}
+    assert Counter((run.method, run.order) for run in config.runs) == {
+        ("prioritized", "random"): 360,
+        ("prioritized", "shortest_first"): 360,
+    }
+    # 实例必须完全相同，三种顺序才能比较。
+    assert {
+        (run.map_name, run.density, run.num_agents, run.seed)
+        for run in config.runs
+    } == {
+        (run.map_name, run.density, run.num_agents, run.seed)
+        for run in main.runs
+    }
+
+
 def test_order_dev_config_matches_main_except_seeds_and_methods() -> None:
     config = load_config(CONFIG_DIR / "order_dev.yaml")
     main = load_config(CONFIG_DIR / "main.yaml")
