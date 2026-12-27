@@ -154,6 +154,28 @@ def test_run_explains_how_to_continue_after_interrupt(
     assert "已中断" in caplog.text
 
 
-def test_plot_is_not_available_yet(caplog: pytest.LogCaptureFixture) -> None:
-    assert main(["plot"]) == 1
-    assert "尚未接入" in caplog.text
+def test_plot_reads_results_written_by_run(
+    run_argv: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = Path(run_argv[2])
+    config.write_text(
+        RUN_CONFIG.replace("experiment: cli", "experiment: main"),
+        encoding="utf-8",
+    )
+    output = tmp_path / "summary"
+    argv = ["plot", "--input-dir", str(tmp_path), "--output-dir", str(output)]
+
+    assert main(run_argv) == 0
+    assert main(argv) == 0
+
+    printed = capsys.readouterr().out
+    for name in ("main.csv", "main_success.png", "main_time.png"):
+        assert (output / name).stat().st_size > 0
+        assert str(output / name) in printed
+
+
+def test_plot_reports_missing_results(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert main(["plot", "--input-dir", str(tmp_path)]) == 1
+    assert "No experiment results" in caplog.text

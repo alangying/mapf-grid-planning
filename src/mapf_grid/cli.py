@@ -14,6 +14,7 @@ from mapf_grid.grid import Grid
 from mapf_grid.metrics import evaluate
 from mapf_grid.models import Instance
 from mapf_grid.planners import cbs, independent, prioritized
+from mapf_grid.plotting import make_report
 from mapf_grid.runner import read_git_commit, run_batch
 
 logger = logging.getLogger(__name__)
@@ -94,6 +95,20 @@ def _build_parser() -> argparse.ArgumentParser:
     run.set_defaults(handler=_run)
 
     plot = commands.add_parser("plot", help="从原始结果生成表和图")
+    plot.add_argument(
+        "--input-dir",
+        type=Path,
+        default=Path("results/raw"),
+        metavar="DIR",
+        help="原始结果目录，默认 results/raw",
+    )
+    plot.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("results/summary"),
+        metavar="DIR",
+        help="表和图的目录，默认 results/summary，会覆盖同名文件",
+    )
     plot.set_defaults(handler=_plot)
     return parser
 
@@ -166,9 +181,15 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _plot(args: argparse.Namespace) -> int:
-    """生成表和图，尚未接入。"""
-    logger.error("绘图尚未接入")
-    return EXIT_FAILURE
+    """从原始结果生成全部表和图。"""
+    try:
+        written = make_report(args.input_dir, args.output_dir)
+    except (ValueError, OSError) as error:
+        logger.error("无法生成表和图：%s", error)
+        return EXIT_FAILURE
+    for path in written:
+        print(f"已生成: {path}")
+    return EXIT_OK
 
 
 if __name__ == "__main__":
