@@ -2,7 +2,7 @@
 
 比较独立 A\*、优先级规划和冲突搜索（CBS）在智能体数量增加时的成功率、总代价和规划时间。
 
-> **当前状态：开发中。** 三种规划方法和批量运行已实现，绘图和实验尚未完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
+> **当前状态：开发中。** 三种规划方法、批量运行和绘图已实现，正式实验尚未完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
 
 ## 问题定义
 
@@ -57,13 +57,15 @@ python -m mapf_grid.cli --help
 python -m mapf_grid.cli demo
 python -m mapf_grid.cli run --config configs/smoke.yaml --dry-run
 python -m mapf_grid.cli run --config configs/smoke.yaml --output-dir runs
+python -m mapf_grid.cli plot
 python -m mapf_grid.corridor_case
 ```
 
 - `demo` 在窄通道例子上运行独立 A\*，打印路径、冲突和指标。
 - `run` 按 `configs/` 中的配置逐次运行，每次写一行到 `<实验名>.csv`，默认放在 `results/raw/`。`--dry-run` 只检查配置并显示运行次数。
 - 中断后重新执行同一条命令会接着跑。代码的提交号或时限变了就不能续写同一个文件，试跑请用 `--output-dir runs`，该目录不进入仓库。
-- `plot` 尚未接入。
+- `plot` 读取 `results/raw/` 中的 `main.csv`、`ablation.csv` 和 `density.csv`，把汇总表和图写到 `results/summary/`，缺少的实验会跳过。结果不完整或自相矛盾时会报错，不写任何文件。图中文字是中文，系统里需要有中文字体。
+- 总代价只在除独立 A\* 以外的方法都成功的实例上比较，并注明实例数。独立 A\* 不避让，它的总代价用作下界。
 - `corridor_case` 复现窄通道案例，对照表写入 `results/raw/corridor_case.csv`，过程图写入 `results/summary/corridor_case.png`。
 
 配置缺字段、有多余字段或取值不合法时，命令会指出具体字段并以退出码 2 结束。
@@ -104,7 +106,7 @@ pytest -q
 
 ## 已知限制
 
-- 绘图尚未完成。
+- 智能体较多时，各方法都成功的多是较容易的实例，总代价的差距可能被低估。
 - 不使用外部服务和密钥，因此没有 `.env.example`。
 
 ## 来源与 AI 使用
