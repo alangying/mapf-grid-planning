@@ -13,7 +13,7 @@ from mapf_grid.conflicts import find_conflicts
 from mapf_grid.grid import Grid
 from mapf_grid.metrics import evaluate
 from mapf_grid.models import Instance
-from mapf_grid.planners import cbs, independent
+from mapf_grid.planners import cbs, independent, prioritized
 from mapf_grid.runner import read_git_commit, run_batch
 
 logger = logging.getLogger(__name__)
@@ -23,8 +23,12 @@ EXIT_FAILURE = 1
 # 与 argparse 处理参数错误时的退出码一致。
 EXIT_USAGE = 2
 
-# 配置中的方法名称对应的规划函数，优先级规划合并后在这里登记。
-_PLANNERS = {"independent": independent.plan, "cbs": cbs.plan}
+# 配置中的方法名称对应的规划函数。
+_PLANNERS = {
+    "independent": independent.plan,
+    "prioritized": prioritized.plan,
+    "cbs": cbs.plan,
+}
 
 _DEMO_TIME_LIMIT_S = 10.0
 # 任务说明第 5 节的窄通道，两个智能体要交换两端的位置。

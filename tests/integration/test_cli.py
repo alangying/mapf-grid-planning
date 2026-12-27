@@ -89,6 +89,7 @@ maps:
   - {name: room}
 methods:
   - {name: independent}
+  - {name: prioritized, order: longest_first}
   - {name: cbs}
 """
 
@@ -109,14 +110,19 @@ def test_run_writes_one_row_per_run_and_skips_them_next_time(
     content = output.read_bytes()
     with output.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
-    assert len(rows) == 12
+    assert len(rows) == 18
     assert {row["status"] for row in rows} == {"ok"}
-    # 同一实例的两种方法排在一起，独立 A* 的总代价是下界。
-    for independent, cbs in zip(rows[::2], rows[1::2], strict=True):
-        assert (independent["method"], cbs["method"]) == ("independent", "cbs")
-        assert int(independent["sum_of_costs"]) <= int(cbs["sum_of_costs"])
-        assert cbs["success"] == "True"
-    assert "新完成: 12 次" in capsys.readouterr().out
+    # 同一实例的三种方法排在一起。独立 A* 的总代价是下界，CBS 最优。
+    for start in range(0, len(rows), 3):
+        methods = [row["method"] for row in rows[start : start + 3]]
+        assert methods == ["independent", "prioritized", "cbs"]
+        lower, prioritized, optimal = (
+            int(row["sum_of_costs"]) for row in rows[start : start + 3]
+        )
+        assert lower <= optimal <= prioritized
+        assert rows[start + 1]["success"] == "True"
+        assert rows[start + 2]["success"] == "True"
+    assert "新完成: 18 次" in capsys.readouterr().out
 
     assert main(run_argv) == 0
     assert "新完成: 0 次" in capsys.readouterr().out

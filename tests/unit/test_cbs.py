@@ -10,7 +10,7 @@ from mapf_grid.grid import Cell, Grid, bfs_distances
 from mapf_grid.instances import largest_component
 from mapf_grid.metrics import evaluate
 from mapf_grid.models import Instance, PlanResult
-from mapf_grid.planners import cbs
+from mapf_grid.planners import cbs, prioritized
 
 
 def grid_from_rows(*rows: str) -> Grid:
@@ -82,13 +82,21 @@ def optimal_cost(instance: Instance) -> int | None:
     return None
 
 
-def random_instance(seed: int) -> Instance:
-    """在 3x4 小地图上放 3 个智能体，地方小，冲突多。"""
+def random_instance(
+    seed: int,
+    *,
+    height: int = 3,
+    width: int = 4,
+    num_blocked: int = 3,
+    num_agents: int = 3,
+) -> Instance:
+    """生成随机小实例，默认的地图很小，所以冲突多。"""
     rng = random.Random(seed)
-    cells = list(product(range(3), range(4)))
-    grid = Grid(3, 4, frozenset(rng.sample(cells, 3)))
+    cells = list(product(range(height), range(width)))
+    grid = Grid(height, width, frozenset(rng.sample(cells, num_blocked)))
     free = largest_component(grid)
-    starts, goals = rng.sample(free, 3), rng.sample(free, 3)
+    starts = rng.sample(free, num_agents)
+    goals = rng.sample(free, num_agents)
     return make_instance(grid, *zip(starts, goals, strict=True))
 
 
@@ -130,6 +138,26 @@ def test_plan_matches_exhaustive_optimum_on_small_grids() -> None:
     # 确认样本里有足够多需要避让的实例。
     assert len(extra_costs) >= 50
     assert sum(extra > 0 for extra in extra_costs) >= 25
+
+
+def test_plan_costs_no_more_than_prioritized_in_any_order() -> None:
+    savings = []
+    for seed in range(40):
+        instance = random_instance(
+            seed, height=5, width=5, num_blocked=5, num_agents=4
+        )
+        cost = solved_cost(instance, cbs.plan(instance, 10))
+        for order in prioritized.ORDERS:
+            result = prioritized.plan(instance, 10, order=order)
+            # 优先级规划不完备，按某个顺序可能无解，这时没有可比的代价。
+            if result.status == "no_solution":
+                continue
+            saving = solved_cost(instance, result) - cost
+            assert saving >= 0, f"seed {seed}, order {order}"
+            savings.append(saving)
+    # 确认比较次数足够，并且样本能区分两种方法。
+    assert len(savings) >= 90
+    assert sum(saving > 0 for saving in savings) >= 25
 
 
 def test_plan_returns_shortest_paths_when_no_conflicts() -> None:
