@@ -2,7 +2,7 @@
 
 比较独立 A\*、优先级规划和冲突搜索（CBS）在智能体数量增加时的成功率、总代价和规划时间。
 
-> **当前状态：开发中。** 三种规划方法、批量运行和绘图已实现，主实验和障碍密度实验已完成，顺序消融实验已运行、分析尚未完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
+> **当前状态：开发中。** 三种规划方法、批量运行和绘图已实现，主实验、障碍密度实验和顺序消融实验已完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
 
 ## 问题定义
 
@@ -94,8 +94,7 @@ CBS 的总代价最低，但智能体变多后很快超时。优先级规划快�
 
 - [主实验分析](docs/main_analysis.md)
 - [障碍密度实验分析](docs/density_analysis.md)
-
-顺序消融实验已运行，分析尚未完成。
+- [优先级顺序消融分析](docs/ablation_analysis.md)
 
 ## 目录结构
 
