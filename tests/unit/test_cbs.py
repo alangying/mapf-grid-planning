@@ -6,6 +6,7 @@ from itertools import product
 
 import pytest
 
+from mapf_grid.conflicts import Conflict
 from mapf_grid.grid import Cell, Grid, bfs_distances
 from mapf_grid.instances import largest_component
 from mapf_grid.metrics import evaluate
@@ -192,6 +193,27 @@ def test_plan_is_reproducible() -> None:
     result = cbs.plan(instance, 10)
     assert result.high_level_nodes > 1
     assert cbs.plan(instance, 10) == result
+
+
+def test_plan_reports_every_node_to_callback() -> None:
+    grid = grid_from_rows(".....", "##.##")
+    instance = make_instance(grid, ((0, 0), (0, 4)), ((0, 4), (0, 0)))
+    visits: list[tuple[int, Conflict | None]] = []
+
+    result = cbs.plan(
+        instance,
+        10,
+        on_node=lambda cost, conflict: visits.append((cost, conflict)),
+    )
+
+    assert result == cbs.plan(instance, 10)
+    assert len(visits) == result.high_level_nodes
+    assert visits[0] == (8, Conflict(0, 1, time=2, cell=(0, 2)))
+    assert visits[-1] == (11, None)
+    assert all(conflict is not None for _, conflict in visits[:-1])
+    # 最优优先搜索按总代价从低到高取节点。
+    costs = [cost for cost, _ in visits]
+    assert costs == sorted(costs)
 
 
 def test_plan_reports_no_solution_when_goal_unreachable() -> None:

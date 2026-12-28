@@ -142,7 +142,7 @@ def make_report(input_dir: Path, output_dir: Path) -> list[Path]:
         raise ValueError(f"No experiment results in {input_dir}")
     figures: dict[str, Figure] = {}
     tables: dict[str, list[Row]] = {}
-    with matplotlib.rc_context(_font_settings()):
+    with matplotlib.rc_context(font_settings()):
         for name, runs in experiments.items():
             logger.info("%s: %d runs", name, len(runs))
             check_runs(runs)
@@ -615,7 +615,7 @@ def _method_of(row: Row) -> Method:
     return row["method"], row["order"]
 
 
-def _font_settings() -> dict[str, object]:
+def font_settings() -> dict[str, object]:
     """选用系统里已有的中文字体，一个都没有时给出警告。"""
     installed = set(get_font_names())
     fonts = [font for font in _FONTS if font in installed]
