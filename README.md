@@ -97,6 +97,7 @@ CBS 的总代价最低，但智能体变多后很快超时。优先级规划快�
 - [主实验分析](docs/main_analysis.md)
 - [障碍密度实验分析](docs/density_analysis.md)
 - [优先级顺序消融分析](docs/ablation_analysis.md)
+- [窄通道失败案例分析](docs/corridor_analysis.md)
 - [CBS 超时案例分析](docs/cbs_timeout_analysis.md)
 
 ## 目录结构
