@@ -318,9 +318,9 @@ def test_figures_show_units_repeats_and_spread() -> None:
     assert [tick.get_text() for tick in ticks] == ["4\nn=2"]
 
 
-def test_font_settings_warn_without_chinese_font(
+def testfont_settings_warn_without_chinese_font(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     monkeypatch.setattr(plotting, "get_font_names", lambda: ["DejaVu Sans"])
-    assert plotting._font_settings()["font.family"] == ["DejaVu Sans"]
+    assert plotting.font_settings()["font.family"] == ["DejaVu Sans"]
     assert "No Chinese font" in caplog.text
