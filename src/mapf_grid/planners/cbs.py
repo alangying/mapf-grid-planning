@@ -6,6 +6,7 @@ A* 为受影响的那个智能体重新规划。
 
 import heapq
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from itertools import count
 
@@ -39,7 +40,11 @@ class _Node:
 
 
 def plan(
-    instance: Instance, time_limit_s: float, **params: object
+    instance: Instance,
+    time_limit_s: float,
+    *,
+    on_node: Callable[[int, Conflict | None], None] | None = None,
+    **params: object,
 ) -> PlanResult:
     """求所有智能体总代价最低的无冲突路径。
 
@@ -49,6 +54,9 @@ def plan(
     Args:
         instance: 要规划的实例。
         time_limit_s: 时限，单位为秒，包含启发值的计算时间。
+        on_node: 分析搜索过程时使用。每取出一个约束树节点就调用一次，
+            传入它的总代价和要拆分的冲突，作为解的节点没有冲突，传入
+            None。默认不调用，也不影响搜索结果。
         **params: 为统一接口保留，本方法不接受任何额外参数。
 
     Returns:
@@ -106,9 +114,11 @@ def plan(
                 raise PlanningTimeout
             node = heapq.heappop(open_heap)[-1]
             high_level_nodes += 1
-            if not node.conflicts:
+            conflict = node.conflicts[0] if node.conflicts else None
+            if on_node is not None:
+                on_node(node.cost, conflict)
+            if conflict is None:
                 return PlanResult("ok", node.paths, expanded, high_level_nodes)
-            conflict = node.conflicts[0]
             for agent in (conflict.agent_a, conflict.agent_b):
                 # 子节点只改这个智能体，其他内容照抄父节点。
                 constraints = node.constraints.copy()

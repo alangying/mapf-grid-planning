@@ -59,6 +59,7 @@ python -m mapf_grid.cli run --config configs/smoke.yaml --dry-run
 python -m mapf_grid.cli run --config configs/smoke.yaml --output-dir runs
 python -m mapf_grid.cli plot
 python -m mapf_grid.corridor_case
+python -m mapf_grid.cbs_timeout_case
 ```
 
 - `demo` 在窄通道例子上运行独立 A\*，打印路径、冲突和指标。
@@ -67,6 +68,7 @@ python -m mapf_grid.corridor_case
 - `plot` 读取 `results/raw/` 中的 `main.csv`、`ablation.csv` 和 `density.csv`，把汇总表和图写到 `results/summary/`，缺少的实验会跳过。结果不完整或自相矛盾时会报错，不写任何文件。图中文字是中文，系统里需要有中文字体。
 - 总代价只在除独立 A\* 以外的方法都成功的实例上比较，并注明实例数。独立 A\* 不避让，它的总代价用作下界。
 - `corridor_case` 复现窄通道案例，对照表写入 `results/raw/corridor_case.csv`，过程图写入 `results/summary/corridor_case.png`。
+- `cbs_timeout_case` 分析一个 CBS 超时的实例，约需 1.5 分钟，两张表写入 `results/raw/`，图写入 `results/summary/cbs_timeout_case.png`。
 
 配置缺字段、有多余字段或取值不合法时，命令会指出具体字段并以退出码 2 结束。
 
@@ -95,6 +97,7 @@ CBS 的总代价最低，但智能体变多后很快超时。优先级规划快�
 - [主实验分析](docs/main_analysis.md)
 - [障碍密度实验分析](docs/density_analysis.md)
 - [优先级顺序消融分析](docs/ablation_analysis.md)
+- [CBS 超时案例分析](docs/cbs_timeout_analysis.md)
 
 ## 目录结构
 
