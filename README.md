@@ -2,7 +2,7 @@
 
 比较独立 A\*、优先级规划和冲突搜索（CBS）在智能体数量增加时的成功率、总代价和规划时间。
 
-> **当前状态：开发中。** 三种规划方法、批量运行和绘图已实现，主实验、障碍密度实验和顺序消融实验已完成，进度见 [Issues](https://github.com/alangying/mapf-grid-planning/issues)。
+> **当前状态：实验已完成。** 三种规划方法、批量运行、绘图和全部实验都已完成，正式结果出自提交 `7d067fb`。
 
 ## 问题定义
 
@@ -72,6 +72,26 @@ python -m mapf_grid.cbs_timeout_case
 
 配置缺字段、有多余字段或取值不合法时，命令会指出具体字段并以退出码 2 结束。
 
+## 复现正式实验
+
+三个正式实验都用测试种子 100–119，单次时限 10 秒，参数见 `configs/`：
+
+| 实验 | 配置 | 运行次数 | 规划时间合计 |
+|---|---|---|---|
+| 主实验 | `configs/main.yaml` | 1080 | 约 31 分钟 |
+| 优先级顺序消融 | `configs/ablation.yaml` | 720 | 不到 1 分钟 |
+| 障碍密度 | `configs/density.yaml` | 240 | 约 3 分钟 |
+
+```shell
+python -m mapf_grid.cli run --config configs/main.yaml --output-dir runs/full
+python -m mapf_grid.cli run --config configs/ablation.yaml --output-dir runs/full
+python -m mapf_grid.cli run --config configs/density.yaml --output-dir runs/full
+python -m mapf_grid.cli plot --input-dir runs/full --output-dir runs/full/summary
+```
+
+- 时间在 Windows 11、Python 3.12.8、Intel Core i7-13700K、32 GB 内存的电脑上测得，几乎都花在 CBS 超时上。
+- 路径和总代价由种子决定，规划时间随电脑变化。接近时限的 CBS 实例在较慢的电脑上可能超时，成功数会略有不同。
+
 ## 测试与代码检查
 
 ```shell
@@ -112,8 +132,6 @@ CBS 的总代价最低，但智能体变多后很快超时。优先级规划快�
 └── tests/            测试
 ```
 
-其余目录随对应任务加入，完整规划见[任务说明](docs/task_assignment.md#3-仓库结构)。
-
 ## 团队分工
 
 | 成员 | 负责内容 |
@@ -125,12 +143,8 @@ CBS 的总代价最低，但智能体变多后很快超时。优先级规划快�
 ## 已知限制
 
 - 智能体较多时，各方法都成功的多是较容易的实例，总代价的差距可能被低估。
+- CBS 在 16 个以上智能体时多数超时，这些数量下很少或没有可比较总代价的实例。
 - 不使用外部服务和密钥，因此没有 `.env.example`。
-
-## 来源与 AI 使用
-
-- 目前没有使用第三方代码或数据。
-- 仓库骨架、开题表和任务说明的初稿由 Claude Code 起草。完整的 AI 使用情况在实验报告中说明。
 
 ## 许可证
 
